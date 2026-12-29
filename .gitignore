@@ -1,0 +1,14 @@
+# Arquivos gerados pelo Java
+/bin/
+/out/
+*.class
+hs_err_pid*.log
+
+# Configurações locais
+.idea/
+*.iml
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
