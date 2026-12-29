@@ -12,3 +12,6 @@ hs_err_pid*.log
 !.vscode/extensions.json
 .DS_Store
 Thumbs.db
+
+# Maven
+/target/
