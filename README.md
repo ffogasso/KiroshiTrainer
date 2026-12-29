@@ -2,18 +2,17 @@
 
 Cliente para duelos combinados no **Minecraft Java 1.8.9**. Cada participante entra pelo IP do servidor usando seu próprio cliente compatível. O Kiroshi roda no computador de quem o escolheu. Não exige plugin no servidor nem instalação pelos adversários.
 
-[Instalador Windows (.exe)](https://github.com/ffogasso/KiroshiTrainer/raw/refs/heads/main/dist/KiroshiSetup.exe) · [Instalador Java (.jar)](https://github.com/ffogasso/KiroshiTrainer/raw/refs/heads/main/dist/KiroshiSetup.jar) · [Código do cliente](client/src/kiroshi) · [Código do instalador](installer/src/main/java/kiroshi/Installer.java)
+[**Baixar Kiroshi-1.8.9.jar**](https://github.com/ffogasso/KiroshiTrainer/raw/refs/heads/main/dist/Kiroshi-1.8.9.jar)
 
-## Como entrar no servidor
+## Como jogar
 
-1. Execute a versão original 1.8.9 uma vez. Instale o [Forge 1.8.9, build 11.15.1.2318](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.8.9.html) com **Install client**, abra o perfil Forge uma vez e feche o jogo e o launcher.
-2. Baixe **um** dos instaladores acima. No Windows, abra `KiroshiSetup.exe`. Ele precisa de Java instalado no sistema. Para o JAR, use `java -jar KiroshiSetup.jar`. O executável não é assinado digitalmente.
-3. Selecione a pasta raiz do Minecraft que contém `versions`, normalmente `%APPDATA%\.minecraft`. Confira o destino antes de confirmar.
-4. Reabra o launcher e crie uma instalação. Habilite a exibição de versões modificadas, selecione **Kiroshi-1.8.9** e mantenha o diretório de jogo padrão. Use Java 8 para essa versão do Forge.
-5. No jogo, abra **Multijogador → Conexão direta**, informe o endereço do servidor, com a porta se necessário, e entre normalmente.
-6. Pressione **K** e marque na aba **Rivais** os nicks dos amigos que combinaram o duelo. Se alguém entrar depois, feche o painel e abra novamente. Escolha as habilidades, ajuste as barras, clique em **Ligar** e volte ao jogo com **Esc**.
+1. Abra a versão original 1.8.9 uma vez, se ainda não fez isso. Feche o jogo e o launcher.
+2. Coloque o único arquivo `Kiroshi-1.8.9.jar` diretamente em `%APPDATA%\.minecraft\versions` e dê dois cliques nele. Não extraia o arquivo. O instalador usa Java 8 ou superior.
+3. Reabra o Minecraft Launcher. Em **Instalações**, habilite a exibição das versões modificadas, clique em **Nova instalação** e selecione **Kiroshi-1.8.9**. Mantenha o diretório do jogo padrão e o Java da 1.8.9.
+4. Clique em **Jogar**. O perfil usa Forge 11.15.1.2318 internamente. A primeira execução requer internet para o launcher baixar as bibliotecas que faltam. Não é preciso instalar Forge à parte.
+5. Em **Multijogador → Conexão direta**, informe o IP e a porta do servidor. Com **K**, marque os rivais que combinaram o duelo e escolha as habilidades.
 
-Se o antigo plugin da versão 0.2.0 estiver no seu servidor, remova-o com o servidor desligado antes de testar para evitar efeitos duplicados. O instalador não altera o servidor.
+Se o Windows abrir o JAR como arquivo compactado, abra o PowerShell em `versions` e execute `java -jar .\Kiroshi-1.8.9.jar`. Se já existir um perfil diferente com o mesmo nome, o instalador avisa e preserva a pasta. Renomeie a pasta anterior com o launcher fechado e tente outra vez.
 
 ## Controles
 
@@ -32,28 +31,18 @@ Se o antigo plugin da versão 0.2.0 estiver no seu servidor, remova-o com o serv
 
 Use em partidas privadas que permitam essas mecânicas. O servidor valida as ações e pode rejeitá-las. O cliente não altera regras de rede, não desativa verificações e não garante compatibilidade com outros mods.
 
-## O que é instalado
+## Arquivos locais
 
-O instalador local cria uma versão a partir do descritor do Forge já instalado. Acrescenta o cliente pela opção de carregamento de mods do Forge. Não substitui o JAR do Minecraft nem modifica as contas do launcher.
+O JAR cria a pasta `versions/Kiroshi-1.8.9` com o descritor da versão e o cliente. Ele pode ser retirado da pasta `versions` após a instalação. O instalador não altera os dados de conta nem substitui o jogo original. Mantenha a pasta criada para usar a versão.
 
-| Caminho relativo à pasta do jogo | Conteúdo |
-| --- | --- |
-| `versions/Kiroshi-1.8.9/Kiroshi-1.8.9.json` | Versão que aparece no launcher |
-| `versions/Kiroshi-1.8.9/kiroshi-client-0.3.0.jar` | Menu e funções do cliente |
+## Desenvolvimento
 
-Se já existir a pasta do perfil opcional da versão 0.2.0, guarde uma cópia e renomeie a pasta antiga com o launcher fechado. O instalador recusa substituir um perfil diferente. Para desinstalar, remova a instalação no launcher e a pasta do perfil Kiroshi. O Forge continua instalado.
-
-## Compilar no VS Code
-
-Use Python 3.9 ou posterior, um JDK com suporte ao destino Java 8 e Maven 3.9. O código usa nomes SRG da versão 1.8.9, como `func_71410_x` para obter a instância do jogo. Abra a pasta do projeto no VS Code e rode no PowerShell:
+Com Python 3.9 ou superior, um JDK com destino Java 8 e a versão original 1.8.9 instalada, execute na raiz do repositório:
 
 ```powershell
 python build.py
-mvn -f installer/pom.xml clean package
+python package.py
+python verify.py
 ```
 
-Se o jogo estiver em outra pasta, passe o caminho da cópia original de `1.8.9.jar` como primeiro argumento de `build.py`. A primeira execução baixa ferramentas e bibliotecas, confere os arquivos, cria a API local em `.build/lib`, compila o cliente e executa [os testes](client/test/kiroshi/Checks.java). A etapa Maven inclui o cliente nos dois instaladores em `installer/target`. Somente os instaladores publicados ficam em [dist](dist).
-
-Para conferir a instalação sem iniciar o Minecraft, copie os instaladores gerados para `dist` e execute `python verify.py CAMINHO_DO_INSTALADOR_OFICIAL_FORGE.jar`. O teste usa uma pasta temporária e valida o descritor, as classes Java 8, a reinstalação e a proteção contra conflitos.
-
-**Validação da versão 0.3.0** — Os testes de configuração e geometria e a instalação em diretório temporário foram executados. A abertura nativa no Windows, o tamanho do painel no jogo e uma partida com clientes diferentes ainda precisam de validação em jogo.
+O primeiro script compila o [cliente](client/src/kiroshi) e testa os controles. O segundo inclui o cliente e o descritor no instalador em `dist`. O terceiro testa a instalação em uma pasta temporária vazia, a reinstalação, o reparo e a proteção contra conflitos. Esses testes não iniciam o Minecraft nem conectam a um servidor.

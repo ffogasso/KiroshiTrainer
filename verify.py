@@ -1,47 +1,51 @@
-"""Confere o instalador usando o descritor do instalador oficial do Forge, sem iniciar o jogo."""
+"""Exercita o arquivo final em uma pasta de jogo vazia, sem perfil do Forge."""
+import io
 import json
-import sys
+import shutil
 import tempfile
+import subprocess
 from pathlib import Path
-from subprocess import run
 from zipfile import ZipFile
+from urllib.parse import urlparse
 
-with ZipFile(sys.argv[1]) as forge:
-    profile = json.loads(forge.read("install_profile.json"))["versionInfo"]
-with tempfile.TemporaryDirectory(prefix="Kiroshi Test ") as temp:
-    root = Path(temp)
-    base = root / "versions" / profile["id"]
-    base.mkdir(parents=True)
-    config = base / (profile["id"] + ".json")
-    info = root / "versions/Kiroshi-1.8.9/Kiroshi-1.8.9.json"
+artifact = Path("dist/Kiroshi-1.8.9.jar")
+with tempfile.TemporaryDirectory(prefix="Kiroshi teste ç ") as tmp:
+    root = Path(tmp).resolve()
+    versions = root / ".minecraft/versions"
+    versions.mkdir(parents=True)
+    jar = Path(shutil.copyfile(artifact, root / artifact.name))
 
-    def install(name, success):
-        proc = run(["java", "-jar", name, "--install", root], text=True, capture_output=True)
-        assert (proc.returncode == 0) == success, proc.stderr
+    def run(success):
+        proc = subprocess.run(["java", "-Djava.awt.headless=true", "-jar", str(jar)],
+                              cwd=root, capture_output=True, text=True, timeout=20)
+        assert (proc.returncode == 0) == success, (proc.stdout, proc.stderr)
 
-    exe = Path("dist/KiroshiSetup.exe")
-    jar = Path("dist/KiroshiSetup.jar")
-    assert exe.read_bytes()[:2] == b"MZ"
-    assert exe.read_bytes().endswith(jar.read_bytes())
-    install(jar, False)
-    assert not info.exists()
-    config.write_text(json.dumps(profile), encoding="utf-8")
-    for file in [jar, exe]:
-        install(file, True)
-        data = json.loads(info.read_text(encoding="utf-8"))
-        assert data["id"] == "Kiroshi-1.8.9"
-        assert data["inheritsFrom"] == "1.8.9"
-        assert data["libraries"] == profile["libraries"]
-        args, extra = data["minecraftArguments"].split(" --mods ")
-        assert args == profile["minecraftArguments"]
-        mod = root / extra
-        with ZipFile(mod) as payload:
-            assert "kiroshi/Kiroshi.class" in payload.namelist()
-            for name in payload.namelist():
-                assert name.startswith("kiroshi/") and name.endswith(".class")
-                assert payload.read(name)[6:8] == b"\x00\x34"
-        assert json.loads(config.read_text(encoding="utf-8")) == profile
-    info.write_text("{}", encoding="utf-8")
-    install(jar, False)
-    assert info.read_text(encoding="utf-8") == "{}"
-print("Perfil, instalação, reinstalação e conflito OK")
+    run(False)
+    assert not list(versions.iterdir())
+    jar = jar.rename(versions / jar.name)
+    run(True)
+    profile = versions / "Kiroshi-1.8.9"
+    info = profile / "Kiroshi-1.8.9.json"
+    data = json.loads(info.read_text(encoding="utf-8"))
+    assert data["id"] == profile.name and data["inheritsFrom"] == "1.8.9"
+    assert data["mainClass"] == "net.minecraft.launchwrapper.Launch"
+    for lib in data["libraries"]:
+        item = lib["downloads"]["artifact"]
+        url = urlparse(item["url"])
+        assert url.scheme == "https" and url.hostname in ("maven.minecraftforge.net", "libraries.minecraft.net")
+        assert len(item["sha1"]) == 40 and item["size"] > 0
+    mod = versions.parent / data["minecraftArguments"].split(" --mods ")[1]
+    contents = mod.read_bytes()
+    with ZipFile(io.BytesIO(contents)) as client:
+        assert "kiroshi/Kiroshi.class" in client.namelist()
+        assert all(n.startswith("kiroshi/") and client.read(n)[6:8]==b"\x00\x34" for n in client.namelist())
+    assert contents == Path("installer/src/main/resources/kiroshi-client-0.3.0.jar").read_bytes()
+    run(True)
+    mod.unlink()
+    run(True)
+    assert mod.read_bytes() == contents
+    info.write_text("{}",encoding="utf-8")
+    run(False)
+    assert info.read_text() == "{}" and mod.read_bytes() == contents
+    assert set(versions.iterdir()) == {jar,profile}
+    print("OK: diretório vazio, repetição, reparo, conflito e",len(data["libraries"]),"bibliotecas.")

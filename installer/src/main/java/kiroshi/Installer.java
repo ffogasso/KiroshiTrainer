@@ -1,100 +1,79 @@
 package kiroshi;
 
-import java.io.*;
+import java.awt.GraphicsEnvironment;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.*;
-import java.util.regex.*;
-import javax.swing.*;
+import java.util.Arrays;
+import javax.swing.JOptionPane;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
-
-/** Instalador local. A autenticação e o início do jogo ficam a cargo do launcher. */
+/** Cria o perfil ao lado deste JAR. Não acessa contas nem modifica outros perfis. */
 public final class Installer {
     private static final String ID = "Kiroshi-1.8.9";
-    private static final String FORGE = "1.8.9-11.15.1.2318-1.8.9";
-    private static final String JAR = "kiroshi-client-0.3.0.jar";
-    private static final String TITLE = "Kiroshi  /  1.8.9";
-    private static final String OPTION = " --mods versions/" + ID + "/" + JAR;
+    private static final String JSON = ID + ".json";
+    private static final String MOD = "kiroshi-client-0.3.0.jar";
 
-    private static String field(String doc, String key, String value, boolean append) throws IOException {
-        Matcher m = Pattern.compile("(\\\"" + key + "\\\"\\s*:\\s*\\\")([^\\\"]*)(\\\")").matcher(doc);
-        if (!m.find()) throw new IOException("Perfil Forge incompatível. Campo ausente: " + key);
-        return doc.substring(0, m.start(2)) + (append ? m.group(2) : "") + value + doc.substring(m.end(2));
-    }
-
-    private static String profile(Path root) throws IOException {
-        Path versions = root.resolve("versions");
-        if (!Files.isDirectory(versions)) throw new IOException("Selecione a pasta .minecraft que contém versions.");
-        try (DirectoryStream<Path> list = Files.newDirectoryStream(versions)) {
-            for (Path folder : list) {
-                String id = folder.getFileName().toString();
-                if (!id.contains("1.8.9") || !id.toLowerCase(java.util.Locale.ROOT).contains("forge")) continue;
-                Path source = folder.resolve(id + ".json");
-                if (!Files.isRegularFile(source)) continue;
-                String doc = new String(Files.readAllBytes(source), UTF_8);
-                if (!doc.contains("net.minecraftforge:forge:" + FORGE)
-                        || !doc.contains("net.minecraftforge.fml.common.launcher.FMLTweaker")
-                        || doc.contains(" --mods ")) continue;
-                doc = field(doc, "id", ID, false);
-                return field(doc, "minecraftArguments", OPTION, true);
-            }
-        }
-        throw new IOException("Instale o Forge 1.8.9 (11.15.1.2318) pelo instalador oficial,\n"
-                + "abra essa versão uma vez e feche o launcher.");
-    }
-
-    static void install(Path root) throws IOException {
-        String definition = profile(root);
-        Path dir = root.resolve("versions").resolve(ID);
-        Path json = dir.resolve(ID + ".json");
-        if (Files.isSymbolicLink(dir)) throw new IOException("Escolha um diretório local.");
-        if (Files.exists(json)) {
-            String old = new String(Files.readAllBytes(json), UTF_8);
-            if (!old.contains(OPTION)) throw new IOException("Já existe outra versão " + ID
-                    + ".\nFaça uma cópia e renomeie a pasta antiga antes de instalar.");
-        }
-        try (InputStream in = Installer.class.getResourceAsStream("/" + JAR)) {
-            if (in == null) throw new IOException("A compilação não inclui o cliente.");
-            Files.createDirectories(dir);
-            Path payload = Files.createTempFile(dir, "kiroshi-", ".tmp");
-            Path descriptor = Files.createTempFile(dir, "version-", ".tmp");
-            try {
-                Files.copy(in, payload, StandardCopyOption.REPLACE_EXISTING);
-                Files.write(descriptor, definition.getBytes(UTF_8));
-                Files.move(payload, dir.resolve(JAR), StandardCopyOption.REPLACE_EXISTING);
-                Files.move(descriptor, json, StandardCopyOption.REPLACE_EXISTING);
-            } finally {
-                Files.deleteIfExists(payload);
-                Files.deleteIfExists(descriptor);
-            }
+    private static void copy(String name, Path folder) throws IOException {
+        try (InputStream resource = Installer.class.getResourceAsStream("/" + name)) {
+            if (resource == null) throw new IOException("Pacote incompleto: " + name);
+            Files.copy(resource, folder.resolve(name));
         }
     }
 
-    public static void main(String[] args) throws Exception {
-        if (args.length == 2 && args[0].equals("--install")) {
-            install(Paths.get(args[1]));
-            return;
+    private static boolean same(Path folder, Path stage, String name) throws IOException {
+        Path out = folder.resolve(name);
+        if (Files.isSymbolicLink(out)) return false;
+        if (!Files.exists(out)) return true;
+        Path src = stage.resolve(name);
+        return Files.isRegularFile(out) && Files.size(out) == Files.size(src)
+                && Arrays.equals(Files.readAllBytes(out), Files.readAllBytes(src));
+    }
+
+    private static void install(Path versions) throws IOException {
+        if (!"versions".equalsIgnoreCase(versions.getFileName().toString())) {
+            throw new IOException("Mova este JAR para a pasta .minecraft/versions e abra de novo.");
         }
-        UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        SwingUtilities.invokeLater(() -> {
-            String base = System.getenv("APPDATA");
-            File root = new File(base == null ? System.getProperty("user.home") : base, ".minecraft");
-            JFileChooser choose = new JFileChooser(root.getParentFile());
-            choose.setDialogTitle("Selecione a pasta .minecraft com o Forge 1.8.9 instalado");
-            choose.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-            choose.setSelectedFile(root);
-            if (choose.showDialog(null, "Selecionar") != JFileChooser.APPROVE_OPTION) return;
-            Path selected = choose.getSelectedFile().toPath();
-            int result = JOptionPane.showConfirmDialog(null, "Feche o launcher. Instalar o perfil em\n"
-                    + selected.resolve("versions").resolve(ID) + "?", TITLE, JOptionPane.OK_CANCEL_OPTION);
-            if (result != JOptionPane.OK_OPTION) return;
-            try {
-                install(selected);
-                JOptionPane.showMessageDialog(null, "Instalação concluída. Abra o launcher e crie uma instalação\n"
-                        + "com a versão Kiroshi-1.8.9 e o diretório de jogo padrão.\n"
-                        + "Entre pelo IP em Multijogador. Pressione K para abrir o menu.", TITLE, JOptionPane.INFORMATION_MESSAGE);
-            } catch (IOException e) {
-                JOptionPane.showMessageDialog(null, e.getMessage(), TITLE, JOptionPane.ERROR_MESSAGE);
+        Path target = versions.resolve(ID);
+        Path stage = Files.createTempDirectory(versions, ".kiroshi-");
+        try {
+            copy(JSON, stage);
+            copy(MOD, stage);
+            if (!Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
+                Files.move(stage, target);
+                return;
             }
-        });
+            if (!Files.isDirectory(target, LinkOption.NOFOLLOW_LINKS) || !same(target, stage, MOD)
+                    || !same(target, stage, JSON)) {
+                throw new IOException("Já existe um perfil diferente. Renomeie a pasta antiga e tente de novo.\n"
+                        + target + "\nNenhum arquivo existente foi alterado.");
+            }
+            for (String name : new String[]{MOD, JSON}) {
+                Path dest = target.resolve(name);
+                if (!Files.exists(dest)) Files.move(stage.resolve(name), dest);
+            }
+        } finally {
+            Files.deleteIfExists(stage.resolve(MOD));
+            Files.deleteIfExists(stage.resolve(JSON));
+            Files.deleteIfExists(stage);
+        }
+    }
+
+    public static void main(String[] args) {
+        boolean ok = false;
+        String message;
+        try {
+            Path jar = Paths.get(Installer.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            install(jar.toRealPath().getParent());
+            ok = true;
+            message = "Perfil criado. Reabra o Minecraft Launcher.\n"
+                    + "Em Instalações, selecione a versão " + ID + " e use o diretório padrão.\n"
+                    + "Entre em Multijogador e pressione K durante a partida.";
+        } catch (Exception e) {
+            message = "Não foi possível criar o perfil.\n" + e.getMessage();
+        }
+        if (GraphicsEnvironment.isHeadless()) System.out.println(message);
+        else JOptionPane.showMessageDialog(null, message, ID,
+                ok ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.ERROR_MESSAGE);
+        if (!ok) System.exit(1);
     }
 }
