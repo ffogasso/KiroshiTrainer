@@ -1,17 +1,9 @@
-# Arquivos gerados pelo Java
-/bin/
-/out/
+.build/
+installer/target/
+installer/src/main/resources/kiroshi-client-*.jar
 *.class
-hs_err_pid*.log
-
-# Configurações locais
-.idea/
-*.iml
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json
+.idea/
 .DS_Store
-Thumbs.db
-
-# Maven
-/target/

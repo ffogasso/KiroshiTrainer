@@ -1,7 +1,0 @@
-# Distâncias em blocos. As configurações são lidas quando o plugin inicia.
-raio: 32
-limite-jogadores: 12
-aura:
-  alcance: 3.0
-  dano: 2.0
-  intervalo-ticks: 12
